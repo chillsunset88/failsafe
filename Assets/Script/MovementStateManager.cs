@@ -4,10 +4,13 @@ using UnityEngine;
 
 public class MovementStateManager : MonoBehaviour
 {
-    public float moveSpeed = 3;
+    public float currentMoveSpeed;
+    public float walkSpeed = 3, walkBackSpeed = 2;
+    public float runSpeed = 7, runBackSpeed = 5;
+
     [HideInInspector] public Vector3 dir;
     CharacterController controller;
-    float hzInput, vInput;
+    public float hzInput, vInput;
 
     [SerializeField] float groundYOffset;
     [SerializeField] LayerMask groundMask;
@@ -15,13 +18,22 @@ public class MovementStateManager : MonoBehaviour
 
     [SerializeField] float gravity = -9.81f;
     Vector3 velocity;
-    public Animator anim;
+    
 
+    MovementBaseState currentState;
+
+    public IdleState Idle = new IdleState();
+    public WalkState Walk = new WalkState();
+    public RunState Run = new RunState();
+
+
+    [HideInInspector]public Animator anim;
 
     void Start()
     {
         anim = GetComponentInChildren<Animator>();
         controller = GetComponent<CharacterController>();
+        SwitchState(Idle);
     }
 
     // Update is called once per frame
@@ -29,6 +41,20 @@ public class MovementStateManager : MonoBehaviour
     {
         GetDirectionAndMove();
         Gravity();
+
+        Debug.Log($"hz={hzInput:F2} v={vInput:F2} state={currentState?.GetType().Name}");
+
+        anim.SetFloat("hzInput", hzInput);
+        anim.SetFloat("vInput", vInput);
+
+        currentState.UpdateState(this);
+        
+    }
+
+    public void SwitchState(MovementBaseState state)
+    {
+        currentState = state;
+        currentState.EnterState(this);
     }
 
     void GetDirectionAndMove()
@@ -37,7 +63,11 @@ public class MovementStateManager : MonoBehaviour
         vInput = Input.GetAxis("Vertical");
 
         dir = transform.forward * vInput + transform.right * hzInput;
-        controller.Move(dir.normalized * moveSpeed * Time.deltaTime);
+
+        // dir = Vector3.ClampMagnitude(dir, moveSpeed);
+
+        controller.Move(dir.normalized * currentMoveSpeed * Time.deltaTime);
+        // controller.Move(dir * Time.deltaTime);
     }
 
     bool isGrounded()
@@ -55,9 +85,9 @@ public class MovementStateManager : MonoBehaviour
         controller.Move(velocity * Time.deltaTime);
     }
     
-    private void OnDrawGizmos()
-    {
-        Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(spherePos, controller.radius - 0.05f);
-    }
+    // private void OnDrawGizmos()
+    // {
+    //     Gizmos.color = Color.red;
+    //     Gizmos.DrawWireSphere(spherePos, controller.radius - 0.05f);
+    // }
 }
